@@ -3,9 +3,11 @@
 import httpx
 
 
-async def fetch_public_file(url: str, max_bytes: int) -> bytes:
+async def fetch_public_file(
+    url: str, max_bytes: int, headers: dict[str, str] | None = None
+) -> bytes:
     async with httpx.AsyncClient(timeout=30.0) as client:
-        async with client.stream("GET", url) as response:
+        async with client.stream("GET", url, headers=headers) as response:
             response.raise_for_status()
             data = bytearray()
             async for chunk in response.aiter_bytes(chunk_size=64 * 1024):

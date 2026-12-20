@@ -134,6 +134,32 @@ def _build_parser() -> argparse.ArgumentParser:
     warning_list.add_argument("--bulletin-code", help="Bulletin type, VPWW53 through VPWW61")
     warning_list.add_argument("--limit", type=int, default=10, help="Max reports, 1–50")
     warning_list.set_defaults(handler=_warning_list)
+    warning_active = warning_subparsers.add_parser("active", help="Warnings and advisories in effect now for an office")
+    warning_active.add_argument("--office", required=True, help="Forecast office code or name (e.g. 130000, 東京都)")
+    warning_active.add_argument("--municipalities", action="store_true", help="Include per-municipality entries")
+    warning_active.set_defaults(handler=_warning_active)
+
+    quake_parser = subparsers.add_parser("quake", help="Recent earthquakes and seismic intensity")
+    quake_subparsers = quake_parser.add_subparsers(dest="quake_command", required=True)
+    quake_list = quake_subparsers.add_parser("list", help="List recent earthquakes")
+    quake_list.add_argument("--limit", type=int, default=10, help="Max events, 1–50")
+    quake_list.add_argument("--min-intensity", help="Minimum JMA intensity: 1, 2, 3, 4, 5-, 5+, 6-, 6+, 7")
+    quake_list.add_argument("--min-magnitude", type=float, help="Minimum JMA magnitude")
+    quake_list.add_argument("--since-hours", type=float, help="Only events in the last N hours")
+    quake_list.set_defaults(handler=_quake_list)
+    quake_get = quake_subparsers.add_parser("get", help="Get one earthquake with intensity by area")
+    quake_get.add_argument("--event-id", help="Event ID from `quake list`")
+    quake_get.add_argument("--detail-id", help="Bulletin file name from `quake list`")
+    quake_get.add_argument("--stations", action="store_true", help="Include per-station readings")
+    quake_get.set_defaults(handler=_quake_get)
+
+    tsunami_parser = subparsers.add_parser("tsunami", help="Latest tsunami bulletins")
+    tsunami_parser.add_argument("--limit", type=int, default=3, help="Recent events, 1–10")
+    tsunami_parser.set_defaults(handler=_tsunami)
+
+    volcano_parser = subparsers.add_parser("volcano", help="Volcanic alert levels and eruption warnings")
+    volcano_parser.add_argument("--name", help="Volcano name or code filter")
+    volcano_parser.set_defaults(handler=_volcano)
 
     typhoon_parser = subparsers.add_parser("typhoon", help="Typhoon positions and historical best tracks")
     typhoon_commands = typhoon_parser.add_subparsers(dest="typhoon_command", required=True)
@@ -258,6 +284,33 @@ async def _climate_anomalies(args: argparse.Namespace) -> JsonDict:
         start_year=args.start_year,
         end_year=args.end_year,
     )
+
+
+async def _warning_active(args: argparse.Namespace) -> JsonDict:
+    return await server.get_active_warnings(office=args.office, include_municipalities=args.municipalities)
+
+
+async def _quake_list(args: argparse.Namespace) -> JsonDict:
+    return await server.list_earthquakes(
+        limit=args.limit,
+        min_intensity=args.min_intensity,
+        min_magnitude=args.min_magnitude,
+        since_hours=args.since_hours,
+    )
+
+
+async def _quake_get(args: argparse.Namespace) -> JsonDict:
+    return await server.get_earthquake(
+        event_id=args.event_id, detail_id=args.detail_id, include_stations=args.stations
+    )
+
+
+async def _tsunami(args: argparse.Namespace) -> JsonDict:
+    return await server.get_tsunami_info(limit=args.limit)
+
+
+async def _volcano(args: argparse.Namespace) -> JsonDict:
+    return await server.get_volcano_warnings(volcano=args.name)
 
 
 async def _warning_list(args: argparse.Namespace) -> JsonDict:

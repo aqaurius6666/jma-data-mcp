@@ -13,7 +13,9 @@ from jma_typhoon_mcp.client import (
 )
 
 from . import __version__
+from .active_warnings import fetch_active_warnings
 from .climate_anomalies import ClimateMetric, fetch_japan_climate_anomalies
+from .earthquakes import fetch_earthquake_detail, fetch_earthquakes
 from .normals import fetch_climate_normals
 from .stations import (
     get_all_stations,
@@ -22,6 +24,8 @@ from .stations import (
     search_stations_by_location,
     search_stations_by_name,
 )
+from .tsunami import fetch_tsunami_info
+from .volcano import fetch_volcano_warnings
 from .warning_reports import fetch_weather_warning_reports
 from .weather import (
     AREA_CODES,
@@ -356,6 +360,90 @@ async def list_weather_warning_reports(
         limit: Maximum number of reports, 1–50. Newest reports are returned first.
     """
     return await fetch_weather_warning_reports(office, bulletin_code, limit)
+
+
+@mcp.tool(annotations={**READ_ONLY_ANNOTATIONS, "openWorldHint": True})
+async def get_active_warnings(office: str, include_municipalities: bool = False) -> dict:
+    """Get the weather warnings and advisories in effect now for one JMA forecast office.
+
+    Reads JMA's current warning feed (the system introduced on 2026-05-28, with alert levels and the
+    urgent-warning tier). Each warning has its name (ja/en), severity (advisory, warning,
+    urgent_warning, emergency_warning), alert level 2-5 where JMA assigns one, and the regions
+    affected. An empty in_effect list means nothing is in effect.
+
+    Args:
+        office: Forecast office as a 6-digit code (e.g. '130000'), or its name in Japanese or
+            English (e.g. '東京都', 'Tokyo', '札幌'). Use list_prefectures for the common codes.
+        include_municipalities: Also list per-municipality (市町村等) entries; counts are always given.
+    """
+    return await fetch_active_warnings(office, include_municipalities)
+
+
+@mcp.tool(annotations={**READ_ONLY_ANNOTATIONS, "openWorldHint": True})
+async def list_earthquakes(
+    limit: int = 10,
+    min_intensity: str | None = None,
+    min_magnitude: float | None = None,
+    since_hours: float | None = None,
+) -> dict:
+    """List recent earthquakes, newest first, from JMA's earthquake bulletins (about the last month).
+
+    Each event merges JMA's several bulletins: origin time, epicenter (ja/en, lat/lon, depth km),
+    magnitude (Mj), maximum seismic intensity (震度) and per-prefecture maxima. Pass detail_id to
+    get_earthquake for the intensity by area and municipality.
+
+    Args:
+        limit: Maximum events, 1-50 (default 10).
+        min_intensity: Only events at least this strong on the JMA scale: 1, 2, 3, 4, 5-, 5+, 6-, 6+, 7
+            (5- is 5弱, 5+ is 5強).
+        min_magnitude: Only events with at least this JMA magnitude.
+        since_hours: Only events in the last this many hours (up to 1440).
+    """
+    return await fetch_earthquakes(limit, min_intensity, min_magnitude, since_hours)
+
+
+@mcp.tool(annotations={**READ_ONLY_ANNOTATIONS, "openWorldHint": True})
+async def get_earthquake(
+    event_id: str | None = None,
+    detail_id: str | None = None,
+    include_stations: bool = False,
+) -> dict:
+    """Get one earthquake in full: hypocenter, magnitude, JMA's tsunami assessment and seismic
+    intensity by prefecture, then area, then municipality (strongest first).
+
+    Give either event_id or detail_id, both from list_earthquakes.
+
+    Args:
+        event_id: Event ID (e.g. '20261008041355'); uses the event's full bulletin.
+        detail_id: Bulletin file name (e.g. '20261008041755_20261008041355_VXSE5k_1.json').
+        include_stations: Also return the per-station intensity readings with coordinates.
+    """
+    return await fetch_earthquake_detail(event_id, detail_id, include_stations)
+
+
+@mcp.tool(annotations={**READ_ONLY_ANNOTATIONS, "openWorldHint": True})
+async def get_tsunami_info(limit: int = 3) -> dict:
+    """Get the latest JMA tsunami bulletin for each recent event.
+
+    Reports whether a tsunami warning is in effect now, the highest level (major_warning, warning,
+    advisory, forecast), coastal areas by category with expected maximum height (m) and first-wave
+    arrival, observations, and the source earthquake. An empty bulletin list means no recent event.
+
+    Args:
+        limit: Number of most recent events to include, 1-10 (default 3).
+    """
+    return await fetch_tsunami_info(limit)
+
+
+@mcp.tool(annotations={**READ_ONLY_ANNOTATIONS, "openWorldHint": True})
+async def get_volcano_warnings(volcano: str | None = None) -> dict:
+    """Get volcanoes in JMA's eruption-warning feed: Volcanic Alert Level 1-5, status wording,
+    whether it was raised or lowered, affected municipalities and recommended actions.
+
+    Args:
+        volcano: Optional name or code filter, e.g. '桜島', 'Sakurajima' or '506'.
+    """
+    return await fetch_volcano_warnings(volcano)
 
 
 # Typhoon tools share the same public functions and cache as the CLI.

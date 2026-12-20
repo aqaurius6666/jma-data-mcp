@@ -51,6 +51,10 @@ uvx --python 3.12 --from git+https://github.com/koizumikento/jma-data-mcp.git@ma
 uvx --python 3.12 --from git+https://github.com/koizumikento/jma-data-mcp.git@master jma-data-mcp climate normals --station-code 44132 --month 8
 uvx --python 3.12 --from git+https://github.com/koizumikento/jma-data-mcp.git@master jma-data-mcp climate anomalies --metric temperature --start-year 2000
 uvx --python 3.12 --from git+https://github.com/koizumikento/jma-data-mcp.git@master jma-data-mcp warnings list --office 松山 --limit 5
+uvx --python 3.12 --from git+https://github.com/koizumikento/jma-data-mcp.git@master jma-data-mcp warnings active --office 東京都
+uvx --python 3.12 --from git+https://github.com/koizumikento/jma-data-mcp.git@master jma-data-mcp quake list --min-intensity 3 --since-hours 48
+uvx --python 3.12 --from git+https://github.com/koizumikento/jma-data-mcp.git@master jma-data-mcp tsunami
+uvx --python 3.12 --from git+https://github.com/koizumikento/jma-data-mcp.git@master jma-data-mcp volcano --name Sakurajima
 ```
 
 ## Pythonライブラリとして使う
@@ -82,15 +86,21 @@ print(asyncio.run(get_climate_normals("44132", month=8)))
 - 台風位置表: `list_typhoons`、`get_typhoon_track`
 - ベストトラック: `list_best_track_typhoons`、`get_best_track`
 - 警報・注意報の配信履歴: `list_weather_warning_reports`
+- 発表中の警報・注意報: `get_active_warnings`（2026年5月28日開始の新しい警報体系。警戒レベル、危険警報に対応）
+- 地震: `list_earthquakes`、`get_earthquake`（震度を都道府県・地域・市町村別に返す）
+- 津波: `get_tsunami_info`
+- 火山: `get_volcano_warnings`（噴火警戒レベル）
 
 | 調べたいこと | 取得できる範囲 |
 | --- | --- |
 | 最近の観測 | 気象庁が配信している直近の観測。時系列は最大168時間。観測所ごとの長期記録は、地点・期間・項目を選んで [気象庁の公式画面](https://www.data.jma.go.jp/risk/obsdl/) からCSVをダウンロードできます。 |
 | 観測所の平年値 | 気象庁が公開している1991〜2020年平年値のうち、平均気温、日最高・最低気温の平均、風速、日照時間、降水量、積雪深、降雪量の月・年別統計。統計に用いた年数・期間と気象庁のリマーク番号を返します。欠測は `null` です。 |
 | 日本の長期気候統計 | 1898年から公開済みの最新年までの年平均気温・年降水量の偏差。基準は1991〜2020年平均で、全国の観測地点から気象庁が集計した値です。 |
+| 発表中の警報・注意報 | 気象庁の現行の警報データ（`bosai/warning/data/r8/`）の各予報区の最新電文から、解除されていないものを返します。名称（日英）、種別、警戒レベル、対象地域を含みます。旧体系の `bosai/warning/data/warning/` は2026年5月28日以降更新されません。 |
+| 地震・津波・火山 | 直近約1か月の地震（震源・マグニチュード・最大震度・地域別震度）、直近の津波予報・警報、噴火警報・噴火警戒レベル。`bosai/quake`・`tsunami`・`volcano` の公開JSONを読みます。 |
 | 直近の警報・注意報の電文 | 数日分を掲載する気象庁の毎時更新のAtomフィードから、VPWW53〜VPWW61の電文の発表官署・配信日時・概要・原文URLを返します。解除電文も含まれます。発表中の情報は [気象庁の警報・注意報ページ](https://www.jma.go.jp/bosai/warning/) で確認できます。 |
 
-実行中のプロセスでは、平年値のZIPを1時間、警報・注意報の配信履歴を1分キャッシュします。
+実行中のプロセスでは、平年値のZIPを1時間、警報・注意報の配信履歴を1分キャッシュします。`bosai` のJSON（地震・津波・火山・発表中の警報）も短時間メモリにキャッシュします。件数に上限があり、期限切れのエントリは書き込みのたびに破棄するため、長時間動かしても増え続けません。
 
 ## 台風を調べる
 
@@ -128,6 +138,10 @@ MCPクライアントでは元の台風用の登録を削除し、このREADME�
 全18ツールはPythonバックエンドで実行します。Sitesとは別にHTTPS接続可能なPythonホストが必要です。
 stdio・CLI・Python libraryはそのまま利用できます。設定、secret名、再現手順、検証範囲は上記手順を参照してください。
 
+## 謝辞
+
+地震・津波・火山・発表中の警報のコード表と解析の方針は、MITライセンスの [mcp-server-jma](https://github.com/b84330808/mcp-server-jma)（b84330808）を参考にし、Pythonで書き直しました。
+
 ## データ出典・利用条件
 
 出典: [気象庁ホームページ](https://www.jma.go.jp/)
@@ -136,6 +150,7 @@ stdio・CLI・Python libraryはそのまま利用できます。設定、secret�
 - [天気予報](https://www.jma.go.jp/bosai/forecast/)
 - [AMeDASの平年値とファイル仕様](https://www.data.jma.go.jp/stats/data/mdrr/normal/index.html)
 - [日本の年平均気温偏差](https://www.data.jma.go.jp/cpdinfo/temp/list/an_jpn.html)・[年降水量偏差](https://www.data.jma.go.jp/cpdinfo/temp/list/an_jpn_r.html)
+- [気象庁 防災情報（地震・津波・火山・警報のJSON）](https://www.jma.go.jp/bosai/)
 - [気象庁防災情報XMLの配信仕様](https://xml.kishou.go.jp/xmlpull.html)
 - [気象庁ホームページ利用規約](https://www.jma.go.jp/jma/kishou/info/coment.html)
 

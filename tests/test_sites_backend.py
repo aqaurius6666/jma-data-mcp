@@ -27,6 +27,7 @@ JMA_NETWORK_TOOLS = {
     "get_current_weather", "get_weather_by_location", "get_forecast",
     "get_historical_weather", "get_weather_time_series",
     "get_climate_normals", "get_japan_climate_anomalies", "list_weather_warning_reports",
+    "get_active_warnings", "list_earthquakes", "get_earthquake", "get_tsunami_info", "get_volcano_warnings",
 }
 
 
@@ -165,7 +166,7 @@ async def test_worker_backend_contract(monkeypatch, mode):
             if mode == "auto":
                 assert remote.protocol_version == "2026-07-28"
             local_tools, remote_tools = await local.list_tools(), await remote.list_tools()
-            assert len(remote_tools) == 18
+            assert len(remote_tools) == 23
             assert [t.model_dump() for t in remote_tools] == [t.model_dump() for t in local_tools]
             assert JMA_NETWORK_TOOLS <= {tool.name for tool in remote_tools}
             for tool in remote_tools:
@@ -229,7 +230,7 @@ async def test_worker_backend_contract(monkeypatch, mode):
             listed_result = listed.json()["result"]
             if mode == "auto":
                 assert listed_result["resultType"] == "complete"
-            assert len(listed_result["tools"]) == 18
+            assert len(listed_result["tools"]) == 23
             for tool in listed_result["tools"]:
                 assert tool["annotations"] == {
                     "readOnlyHint": True, "destructiveHint": False, "idempotentHint": True,
